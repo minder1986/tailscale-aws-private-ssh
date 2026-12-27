@@ -52,6 +52,31 @@ The live check queries AWS, matches the demo account and expected private addres
 
 [Policy syntax and tests](https://tailscale.com/docs/reference/syntax/policy-file) · [How grants combine](https://tailscale.com/docs/features/access-control/grants/grants-explained) · [AWS network interfaces](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-ec2-instance-networkinterface.html) · [VPC pricing](https://aws.amazon.com/vpc/pricing/)
 
+## Trace the two access decisions
+
+```mermaid
+flowchart TD
+    U["Operator identity"] --> G{"TCP 22 grant"}
+    G -->|Missing| N["No network access"]
+    G -->|Present| A{"SSH account policy"}
+    A -->|demo after check| D["Confirm user and private IP"]
+    A -->|root| R["Require explicit policy denial"]
+    A -->|Timeout| T["Inconclusive"]
+    S["Separate AWS operator"] -.->|Session Manager| E["Private EC2 instance"]
+    D --> E
+```
+
+I treat administrative access through Session Manager separately. Passing the two SSH checks alone cannot close that route. A reviewer would need to examine its IAM permissions and session records independently.
+
+| Observation | What to verify before claiming success |
+| --- | --- |
+| Neither login returns | Instance state, enrolment, name resolution and network grant |
+| The demo user logs in on another host | Stop and match the CloudFormation output, instance address and tailnet name |
+| Root times out | Repeat the positive control. Record the negative check as inconclusive until the policy responds |
+| Root can log in | Pause the exercise and review all applicable SSH rules and group membership in the isolated tailnet |
+
+[Automated checks](https://github.com/minder1986/tailscale-aws-private-ssh/actions)
+
 ---
 
 [Chris MINDER](https://github.com/minder1986) · Personal lab. AI assisted with the public adaptation, documentation and test cases.
