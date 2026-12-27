@@ -1,0 +1,65 @@
+{
+  "groups": {
+    "group:ssh-operators": [
+      "operator@example.com"
+    ]
+  },
+  "tagOwners": {
+    "tag:lab-ssh": [
+      "autogroup:admin"
+    ]
+  },
+  "grants": [
+    {
+      "src": [
+        "group:ssh-operators"
+      ],
+      "dst": [
+        "tag:lab-ssh"
+      ],
+      "ip": [
+        "tcp:22"
+      ]
+    }
+  ],
+  "ssh": [
+    {
+      "action": "check",
+      "src": [
+        "group:ssh-operators"
+      ],
+      "dst": [
+        "tag:lab-ssh"
+      ],
+      "users": [
+        "demo"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "src": "group:ssh-operators",
+      "accept": [
+        "tag:lab-ssh:22"
+      ],
+      "deny": [
+        "tag:lab-ssh:80",
+        "tag:lab-ssh:443"
+      ]
+    }
+  ],
+  "sshTests": [
+    {
+      "src": "group:ssh-operators",
+      "dst": [
+        "tag:lab-ssh"
+      ],
+      "check": [
+        "demo"
+      ],
+      "deny": [
+        "root"
+      ]
+    }
+  ]
+}

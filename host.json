@@ -1,0 +1,103 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "One private Ubuntu instance for a disposable Tailscale SSH lab. Requires an existing isolated IPv4 subnet with outbound access and an SSM instance profile.",
+  "Parameters": {
+    "LabVpc": {
+      "Type": "AWS::EC2::VPC::Id"
+    },
+    "PrivateSubnet": {
+      "Type": "AWS::EC2::Subnet::Id",
+      "Description": "Private IPv4-only subnet in LabVpc with DNS and existing outbound internet access."
+    },
+    "LabProfile": {
+      "Type": "String",
+      "AllowedPattern": "[a-zA-Z0-9+=,.@_-]{1,128}",
+      "Description": "Name of an existing instance profile for Session Manager. Do not use an application or administrator role."
+    },
+    "UbuntuImage": {
+      "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
+      "Default": "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
+    }
+  },
+  "Resources": {
+    "NoIngress": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "Private SSH lab - no inbound rules, outbound IPv4 for the disposable lab",
+        "VpcId": {
+          "Ref": "LabVpc"
+        },
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "-1",
+            "CidrIp": "0.0.0.0/0"
+          }
+        ]
+      }
+    },
+    "Host": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "ImageId": {
+          "Ref": "UbuntuImage"
+        },
+        "InstanceType": "t3.micro",
+        "IamInstanceProfile": {
+          "Ref": "LabProfile"
+        },
+        "MetadataOptions": {
+          "HttpEndpoint": "enabled",
+          "HttpTokens": "required",
+          "HttpPutResponseHopLimit": 1
+        },
+        "NetworkInterfaces": [
+          {
+            "AssociatePublicIpAddress": false,
+            "DeviceIndex": "0",
+            "DeleteOnTermination": true,
+            "GroupSet": [
+              {
+                "Ref": "NoIngress"
+              }
+            ],
+            "SubnetId": {
+              "Ref": "PrivateSubnet"
+            }
+          }
+        ],
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "DeleteOnTermination": true,
+              "Encrypted": true,
+              "VolumeSize": 12,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": "private-ssh-lab"
+          }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "InstanceId": {
+      "Value": {
+        "Ref": "Host"
+      }
+    },
+    "SecurityGroupId": {
+      "Value": {
+        "Fn::GetAtt": [
+          "NoIngress",
+          "GroupId"
+        ]
+      }
+    }
+  }
+}
